@@ -1,0 +1,26 @@
+server:
+  listen_addr: "0.0.0.0:18080"
+  public_url: "http://127.0.0.1:18080"
+
+ecosystems:
+  npm:
+    enabled: true
+    upstream: "https://registry.npmjs.org/"
+    path_prefix: "/npm/"
+    hide_denied_versions: true
+
+policy:
+  cooldown_days: 7
+  allow_unknown_publish_time: false
+  capabilities:
+    require_provenance: false
+
+audit:
+  driver: "jsonl"
+  path: ".cache/audit/audit.jsonl"
+
+cache:
+  metadata_ttl_seconds: 300
+  object_store:
+    driver: "filesystem"
+    root: ".cache/objects"

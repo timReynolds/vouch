@@ -1,0 +1,14 @@
+# Claude Code harness scratch (agent worktrees + transcripts).
+.claude/
+
+# Local build/test artifacts.
+*.log
+coverage.out
+*.test
+bin/
+build/
+dist/
+tmp/
+
+# Editor/OS noise.
+.DS_Store

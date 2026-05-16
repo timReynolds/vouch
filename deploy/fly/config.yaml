@@ -1,0 +1,52 @@
+server:
+  listen_addr: "0.0.0.0:8080"
+  public_url: "https://vouch-proxy.fly.dev"
+
+ecosystems:
+  npm:
+    enabled: true
+    upstream: "https://registry.npmjs.org/"
+    path_prefix: "/npm/"
+    hide_denied_versions: true
+  pypi:
+    enabled: true
+    upstream: "https://pypi.org/"
+    path_prefix: "/pypi/"
+  maven:
+    enabled: true
+    upstream: "https://repo1.maven.org/maven2/"
+    path_prefix: "/maven/"
+  rubygems:
+    enabled: true
+    upstream: "https://index.rubygems.org/"
+    path_prefix: "/rubygems/"
+  crates:
+    enabled: true
+    upstream: "https://index.crates.io/"
+    path_prefix: "/crates/"
+
+policy:
+  cooldown_days: 7
+  allow_unknown_publish_time: false
+  capabilities:
+    require_provenance: false
+
+audit:
+  driver: "postgres"
+  dsn: "${DATABASE_URL}"
+  run_migrations: true
+  async: true
+  queue_size: 1000
+  batch_size: 50
+  flush_interval_ms: 1000
+  # Bound long-term DB growth; the Supabase free tier has 500 MB.
+  retention_days: 90
+
+cache:
+  ha_mode: true
+  metadata_ttl_seconds: 300
+  object_store:
+    url: "s3://${BUCKET_NAME}?region=auto&endpoint=${AWS_ENDPOINT_URL_S3}&use_path_style=true"
+
+trust_state:
+  driver: "postgres"

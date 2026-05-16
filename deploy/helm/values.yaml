@@ -1,0 +1,288 @@
+# Default values for vouch.
+# This is a YAML-formatted file.
+
+# -- Number of vouch replicas to run.
+replicaCount: 1
+
+image:
+  # -- Container image repository.
+  repository: ghcr.io/timreynolds/vouch
+  # -- Image pull policy.
+  pullPolicy: IfNotPresent
+  # -- Image tag. Defaults to the chart appVersion when empty.
+  tag: ""
+
+# -- Image pull secrets for private registries.
+imagePullSecrets: []
+# -- Override the chart name.
+nameOverride: ""
+# -- Override the fully qualified app name.
+fullnameOverride: ""
+
+serviceAccount:
+  # -- Whether a ServiceAccount should be created.
+  create: true
+  # -- Annotations to add to the ServiceAccount.
+  annotations: {}
+  # -- Name of the ServiceAccount to use. Generated if empty and create=true.
+  name: ""
+
+# -- PodDisruptionBudget. Disabled by default for single-replica setups.
+# Set pdb.enabled=true and pick either minAvailable or maxUnavailable when
+# running with replicaCount > 1 so voluntary disruptions (drains, upgrades)
+# do not take all pods at once.
+pdb:
+  enabled: false
+  minAvailable: 1
+  maxUnavailable: ""
+
+# -- Annotations on the Pod template.
+podAnnotations: {}
+# -- Labels added to the Pod template.
+podLabels: {}
+
+# -- Pod-level security context (applies to all containers).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container-level security context.
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  # -- Kubernetes Service type.
+  type: ClusterIP
+  # -- Service port exposed to the cluster.
+  port: 18080
+  # -- Service annotations.
+  annotations: {}
+
+# -- Resource requests and limits for the vouch container.
+resources: {}
+  # limits:
+  #   cpu: 500m
+  #   memory: 512Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+# -- Liveness probe for the vouch container. Hits /livez (a synonym of
+# /healthz). Liveness should not depend on downstream services.
+livenessProbe:
+  httpGet:
+    path: /livez
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# -- Readiness probe for the vouch container. Hits /readyz, which checks
+# Postgres reachability when audit / trust state use it, and flips to
+# 503 during graceful drain on SIGTERM.
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  initialDelaySeconds: 2
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# -- Node selector for scheduling pods.
+nodeSelector: {}
+# -- Tolerations for scheduling pods.
+tolerations: []
+# -- Affinity rules for scheduling pods.
+affinity: {}
+
+# -- Extra volumes added to the pod.
+extraVolumes: []
+# -- Extra volume mounts added to the vouch container.
+extraVolumeMounts: []
+# -- Extra environment variables for the vouch container.
+extraEnv: []
+
+# -------------------------------------------------------------------
+# Vouch application configuration (rendered into a ConfigMap as config.yaml).
+# Mirrors the keys in config.example.yaml and internal/config/config.go.
+# -------------------------------------------------------------------
+
+server:
+  # -- Address inside the container that vouch listens on. The port is
+  # derived from this value and exposed via the Service.
+  listenAddr: "0.0.0.0:18080"
+  # -- Public URL used when rewriting upstream tarball URLs.
+  publicUrl: "http://vouch.local"
+  # -- Optional HTTP server timeouts and limits. Zero / empty values use
+  # the in-binary defaults (30s read, 60s write, 5s idle, 64 KiB headers,
+  # 1 MiB request body).
+  timeouts:
+    readSeconds: 0
+    writeSeconds: 0
+    idleSeconds: 0
+    maxHeaderKb: 0
+    maxRequestBodyKb: 0
+  # -- Graceful drain settings. On SIGTERM vouch flips /readyz to 503
+  # immediately, sleeps drainSeconds (letting the LB notice), then runs
+  # http.Server.Shutdown with shutdownSeconds timeout for in-flight
+  # requests. Defaults: 5s drain, 30s shutdown.
+  drainSeconds: 0
+  shutdownSeconds: 0
+
+ecosystems:
+  npm:
+    enabled: true
+    upstream: "https://registry.npmjs.org/"
+    pathPrefix: "/npm/"
+    # -- Strip policy-denied versions from npm packument responses so
+    # clients never attempt to install them. Mirrors the binary default.
+    hideDeniedVersions: true
+  pypi:
+    enabled: false
+    upstream: "https://pypi.org/"
+    pathPrefix: "/pypi/"
+  maven:
+    enabled: false
+    upstream: "https://repo1.maven.org/maven2/"
+    pathPrefix: "/maven/"
+  rubygems:
+    enabled: false
+    upstream: "https://index.rubygems.org/"
+    pathPrefix: "/rubygems/"
+  crates:
+    enabled: false
+    upstream: "https://index.crates.io/"
+    pathPrefix: "/crates/"
+
+# -- OpenTelemetry tracing. Disabled by default. When enabled and the
+# OTLP/gRPC endpoint is unreachable, vouch still starts cleanly and spans
+# are dropped silently.
+otel:
+  enabled: false
+  endpoint: "localhost:4317"
+  serviceName: "vouch"
+  samplerRatio: 1.0
+  insecure: true
+
+policy:
+  cooldownDays: 7
+  allowUnknownPublishTime: false
+  capabilities:
+    # -- Require Sigstore provenance for ecosystems with built-in verifiers
+    # (currently npm and PyPI).
+    requireProvenance: false
+  # -- Custom CEL policy bundle. When empty the built-in default bundle is
+  # used (it reproduces vouch's historical hardcoded behavior). Exactly one
+  # of path / inline / configMapName may be set; chart linting fails
+  # otherwise.
+  bundle:
+    # -- Container path of an existing bundle YAML file. Mount the file via
+    # extraVolumes/extraVolumeMounts.
+    path: ""
+    # -- Bundle YAML spliced inline into the rendered config. Use the |-
+    # block scalar for readability.
+    inline: ""
+    # -- Name of an existing ConfigMap whose `policy.cel.yaml` key holds
+    # the bundle. The chart mounts it at /etc/vouch/policy and points
+    # vouch at it automatically.
+    configMapName: ""
+
+audit:
+  # -- Audit driver. One of: noop, jsonl, postgres.
+  driver: "jsonl"
+  # -- Path for jsonl driver. Container path; backed by a writable volume.
+  path: "/var/lib/vouch/audit/audit.jsonl"
+  # -- Name of an existing Secret containing the Postgres DSN under key `dsn`.
+  # Required when driver=postgres. Never embed credentials in this values file.
+  dsnSecretName: ""
+  # -- Key within dsnSecretName that holds the DSN string.
+  dsnSecretKey: "dsn"
+  # -- Wrap the recorder in a bounded-queue async writer. Drops on overflow
+  # surface as vouch_audit_dropped_total. Recommended for HA so audit IO
+  # never blocks the request path.
+  async: false
+  queueSize: 0          # 0 = recorder default (1000)
+  batchSize: 0          # 0 = recorder default (50)
+  flushIntervalMs: 0    # 0 = recorder default (1000)
+  # -- Postgres connection pool sizing (driver=postgres only). 0 = pgx
+  # defaults; recommended for HA: maxOpenConns=20, maxIdleConns=5,
+  # connMaxIdleSeconds=300.
+  maxOpenConns: 0
+  maxIdleConns: 0
+  connMaxIdleSeconds: 0
+  # -- Run embedded SQL migrations at startup. When using the chart's
+  # migration Job (default), keep this false to avoid duplicate work.
+  runMigrations: false
+  # -- Auto-prune audit_log rows older than this many days (hourly batched
+  # DELETEs). 0 disables pruning. Only effective with driver=postgres.
+  retentionDays: 0
+  # -- Name of a request header that an upstream auth proxy (oauth2-proxy,
+  # NGINX auth_request, Authelia) may set with the authenticated user.
+  # When set and present, the header's value is recorded as audit_log's
+  # client_identity (truncated to 256 chars, control bytes stripped).
+  # Empty (default) means every entry is "anonymous".
+  clientIdentityHeader: ""
+  # Migration job (only used when driver=postgres). The chart now ships
+  # the vouch binary as the migrator (no separate migrate/migrate image).
+  migration:
+    # -- Whether to run the pre-install/pre-upgrade migration Job.
+    enabled: true
+    # -- Optional resource requests/limits for the migration Job.
+    resources: {}
+    # -- Backoff limit for the Job.
+    backoffLimit: 3
+
+# -- Per-package best-trust-level enforcement. When the driver is "noop"
+# (the default) the proxy does not track trust state. Set to "memory" for
+# single-replica deployments or "postgres" for HA. In this chart,
+# driver=postgres reuses audit.dsn, so audit.driver must also be postgres.
+trustState:
+  driver: "noop"
+
+cache:
+  # -- Metadata cache TTL in seconds.
+  metadataTtlSeconds: 300
+  # -- Assert the deployment uses a shared cache. When true, vouch refuses
+  # to start with a pod-local driver (filesystem / file:// / mem://). The
+  # chart additionally fails to render when replicaCount > 1 with a
+  # pod-local driver, regardless of this value.
+  haMode: false
+  objectStore:
+    # -- gocloud.dev URL form. Takes precedence over driver/root when set.
+    # Examples: "file:///var/lib/vouch/objects", "mem://", "s3://my-vouch-cache?region=us-east-1".
+    url: ""
+    # -- Built-in driver. One of: filesystem, noop.
+    driver: "filesystem"
+    # -- Filesystem root used when driver=filesystem and url is empty.
+    root: "/var/lib/vouch/objects"
+    # -- Name of an existing Secret to project as environment variables on the
+    # vouch container (e.g. AWS_ACCESS_KEY_ID for S3, GOOGLE_APPLICATION_CREDENTIALS
+    # contents for GCS). Leave empty if not needed.
+    credentialsSecretName: ""
+
+# -- Persistence for the cache and jsonl audit volume. When disabled, an
+# emptyDir is used (suitable only for ephemeral/test deployments).
+persistence:
+  enabled: false
+  # -- Storage class for the PVC. Empty uses the cluster default.
+  storageClass: ""
+  # -- Access modes for the PVC.
+  accessModes:
+    - ReadWriteOnce
+  # -- Requested size of the PVC.
+  size: 10Gi
+  # -- Existing PVC name to use. If set, a new PVC is not created.
+  existingClaim: ""

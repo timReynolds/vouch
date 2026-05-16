@@ -1,0 +1,119 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vouch.configMapName" . }}
+  labels:
+    {{- include "vouch.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    server:
+      listen_addr: {{ .Values.server.listenAddr | quote }}
+      public_url: {{ .Values.server.publicUrl | quote }}
+      {{- with .Values.server.timeouts }}
+      {{- if .readSeconds }}
+      read_timeout_seconds: {{ .readSeconds }}
+      {{- end }}
+      {{- if .writeSeconds }}
+      write_timeout_seconds: {{ .writeSeconds }}
+      {{- end }}
+      {{- if .idleSeconds }}
+      idle_timeout_seconds: {{ .idleSeconds }}
+      {{- end }}
+      {{- if .maxHeaderKb }}
+      max_header_kb: {{ .maxHeaderKb }}
+      {{- end }}
+      {{- if .maxRequestBodyKb }}
+      max_request_body_kb: {{ .maxRequestBodyKb }}
+      {{- end }}
+      {{- end }}
+      {{- if .Values.server.drainSeconds }}
+      drain_seconds: {{ .Values.server.drainSeconds }}
+      {{- end }}
+      {{- if .Values.server.shutdownSeconds }}
+      shutdown_seconds: {{ .Values.server.shutdownSeconds }}
+      {{- end }}
+    ecosystems:
+      {{- range $name, $eco := .Values.ecosystems }}
+      {{ $name }}:
+        enabled: {{ $eco.enabled }}
+        upstream: {{ $eco.upstream | quote }}
+        path_prefix: {{ $eco.pathPrefix | quote }}
+        {{- if hasKey $eco "hideDeniedVersions" }}
+        hide_denied_versions: {{ $eco.hideDeniedVersions }}
+        {{- end }}
+      {{- end }}
+    policy:
+      cooldown_days: {{ .Values.policy.cooldownDays }}
+      allow_unknown_publish_time: {{ .Values.policy.allowUnknownPublishTime }}
+      capabilities:
+        require_provenance: {{ .Values.policy.capabilities.requireProvenance }}
+      {{- $mode := include "vouch.policyBundleMode" . }}
+      {{- if eq $mode "path" }}
+      bundle:
+        path: {{ .Values.policy.bundle.path | quote }}
+      {{- else if eq $mode "configMap" }}
+      bundle:
+        path: {{ include "vouch.policyBundleMountPath" . | quote }}
+      {{- else if eq $mode "inline" }}
+      bundle:
+        inline: |
+{{ .Values.policy.bundle.inline | indent 10 }}
+      {{- end }}
+    audit:
+      driver: {{ .Values.audit.driver | quote }}
+      {{- if eq .Values.audit.driver "jsonl" }}
+      path: {{ .Values.audit.path | quote }}
+      {{- end }}
+      {{- if eq .Values.audit.driver "postgres" }}
+      dsn: "${VOUCH_AUDIT_DSN}"
+      {{- end }}
+      {{- if .Values.audit.async }}
+      async: true
+      {{- if .Values.audit.queueSize }}
+      queue_size: {{ .Values.audit.queueSize }}
+      {{- end }}
+      {{- if .Values.audit.batchSize }}
+      batch_size: {{ .Values.audit.batchSize }}
+      {{- end }}
+      {{- if .Values.audit.flushIntervalMs }}
+      flush_interval_ms: {{ .Values.audit.flushIntervalMs }}
+      {{- end }}
+      {{- end }}
+      {{- if .Values.audit.maxOpenConns }}
+      max_open_conns: {{ .Values.audit.maxOpenConns }}
+      {{- end }}
+      {{- if .Values.audit.maxIdleConns }}
+      max_idle_conns: {{ .Values.audit.maxIdleConns }}
+      {{- end }}
+      {{- if .Values.audit.connMaxIdleSeconds }}
+      conn_max_idle_seconds: {{ .Values.audit.connMaxIdleSeconds }}
+      {{- end }}
+      {{- if .Values.audit.runMigrations }}
+      run_migrations: true
+      {{- end }}
+      {{- if .Values.audit.retentionDays }}
+      retention_days: {{ .Values.audit.retentionDays }}
+      {{- end }}
+      {{- if .Values.audit.clientIdentityHeader }}
+      client_identity_header: {{ .Values.audit.clientIdentityHeader | quote }}
+      {{- end }}
+    cache:
+      metadata_ttl_seconds: {{ .Values.cache.metadataTtlSeconds }}
+      ha_mode: {{ .Values.cache.haMode }}
+      object_store:
+        {{- if .Values.cache.objectStore.url }}
+        url: {{ .Values.cache.objectStore.url | quote }}
+        {{- else }}
+        driver: {{ .Values.cache.objectStore.driver | quote }}
+        root: {{ .Values.cache.objectStore.root | quote }}
+        {{- end }}
+    trust_state:
+      driver: {{ .Values.trustState.driver | quote }}
+    {{- if .Values.otel.enabled }}
+    otel:
+      enabled: true
+      endpoint: {{ .Values.otel.endpoint | quote }}
+      service_name: {{ .Values.otel.serviceName | quote }}
+      sampler_ratio: {{ .Values.otel.samplerRatio }}
+      insecure: {{ .Values.otel.insecure }}
+    {{- end }}

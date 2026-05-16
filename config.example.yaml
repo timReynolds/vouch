@@ -1,0 +1,99 @@
+server:
+  listen_addr: "127.0.0.1:18080"
+  public_url: "http://127.0.0.1:18080"
+  # HTTP server timeouts. Zero means "use the built-in default" (30s read,
+  # 60s write, 5s idle). Tighten for slow-loris hardening; relax for very
+  # large tarballs on slow networks.
+  # read_timeout_seconds: 30
+  # write_timeout_seconds: 60
+  # idle_timeout_seconds: 5
+  # max_header_kb: 64
+  # max_request_body_kb: 1024
+
+ecosystems:
+  npm:
+    enabled: true
+    upstream: "https://registry.npmjs.org/"
+    path_prefix: "/npm/"
+    # Strip policy-denied versions from npm metadata so clients never try them.
+    hide_denied_versions: true
+  pypi:
+    enabled: false
+    upstream: "https://pypi.org/"
+    path_prefix: "/pypi/"
+  maven:
+    enabled: false
+    upstream: "https://repo1.maven.org/maven2/"
+    path_prefix: "/maven/"
+  rubygems:
+    enabled: false
+    upstream: "https://index.rubygems.org/"
+    path_prefix: "/rubygems/"
+  crates:
+    enabled: false
+    upstream: "https://index.crates.io/"
+    path_prefix: "/crates/"
+
+policy:
+  cooldown_days: 7
+  allow_unknown_publish_time: false
+  capabilities:
+    # Require Sigstore provenance where Vouch has an ecosystem verifier
+    # (currently npm and PyPI).
+    require_provenance: false
+  # Optional CEL policy bundle. When neither path nor inline is set, the
+  # built-in default bundle is used (reproduces the historical hardcoded
+  # behavior). See README for the available CEL variables.
+  # bundle:
+  #   path: "/etc/vouch/policy.cel.yaml"
+  #   inline: |
+  #     pre_fetch:
+  #       - id: deny_evil
+  #         when: 'request.name.startsWith("evil-")'
+  #         decision: deny
+  #         reason: '"name on local blocklist"'
+
+audit:
+  driver: "jsonl"
+  path: ".cache/audit/audit.jsonl"
+  # Wrap the recorder in a bounded-queue async writer so audit IO never
+  # blocks the request path. Drops on overflow show up as
+  # vouch_audit_dropped_total.
+  # async: true
+  # queue_size: 1000
+  # batch_size: 50
+  # flush_interval_ms: 1000
+  # Postgres connection pool sizing (only used when driver=postgres).
+  # max_open_conns: 20
+  # max_idle_conns: 5
+  # conn_max_idle_seconds: 300
+  # Apply embedded SQL migrations at startup. False (the default) means
+  # an external job — e.g. the Helm migration Job — runs them instead.
+  # run_migrations: false
+  # Auto-prune audit_log rows older than retention_days. Default 0
+  # disables pruning. Only effective with driver=postgres.
+  # retention_days: 90
+
+cache:
+  metadata_ttl_seconds: 300
+  object_store:
+    driver: "filesystem"
+    root: ".cache/objects"
+
+# OpenTelemetry tracing. When enabled, spans are exported over OTLP/gRPC.
+# The proxy starts cleanly even if no collector is listening at endpoint —
+# exporter failures are logged and tracing falls back to a no-op.
+# otel:
+#   enabled: false
+#   endpoint: "localhost:4317"   # OTLP/gRPC endpoint (host:port)
+#   service_name: "vouch"         # service.name resource attribute
+#   sampler_ratio: 1.0            # 1.0 always, 0.0 never, else TraceIDRatioBased
+#   insecure: true                # disable TLS for local collectors
+
+# Per-package best-trust-level store. When enabled, the proxy refuses to serve
+# a package at a lower trust level than it has previously achieved for that
+# package (e.g., once provenance has been required, future requests cannot
+# fall back to hash-only).
+# trust_state:
+#   driver: "noop"      # noop | memory | postgres
+#   dsn: ""             # postgres DSN; falls back to audit.dsn when empty

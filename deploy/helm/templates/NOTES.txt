@@ -1,0 +1,42 @@
+Vouch has been installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+1. Verify the pods are ready:
+
+    kubectl --namespace {{ .Release.Namespace }} get pods -l "app.kubernetes.io/name={{ include "vouch.name" . }},app.kubernetes.io/instance={{ .Release.Name }}"
+
+2. Connect to vouch via port-forward (no Ingress is provisioned by this chart):
+
+    kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "vouch.fullname" . }} 18080:{{ .Values.service.port }}
+
+   Then point your client at the proxy, for example:
+
+    npm install --registry=http://127.0.0.1:18080/npm/ is-number@7.0.0
+
+3. Endpoints exposed by vouch:
+
+    /livez       liveness probe (always 200)
+    /healthz     back-compat alias for /livez
+    /readyz      readiness probe (checks audit + trust_state)
+    /metrics     Prometheus metrics under the vouch_ namespace
+    /version     build identity JSON (go + revision + time)
+
+   Enabled ecosystem mount points in this release:
+{{- range $name, $eco := .Values.ecosystems }}
+{{- if $eco.enabled }}
+    {{ $eco.pathPrefix }}    → {{ $eco.upstream }}
+{{- end }}
+{{- end }}
+
+{{- if eq .Values.audit.driver "postgres" }}
+
+A migration Job has been registered as a pre-install/pre-upgrade hook. It
+runs `vouch -migrate` against the DSN stored in Secret "{{ .Values.audit.dsnSecretName }}"
+(key "{{ .Values.audit.dsnSecretKey }}").
+{{- end }}
+
+{{- if and (eq .Values.audit.driver "jsonl") (not .Values.persistence.enabled) }}
+
+WARNING: audit.driver=jsonl with persistence.enabled=false uses an emptyDir
+for /var/lib/vouch. Audit records and cache will be lost on pod restart.
+Set persistence.enabled=true or switch audit.driver=postgres for production.
+{{- end }}

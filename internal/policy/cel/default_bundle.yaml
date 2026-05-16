@@ -1,0 +1,76 @@
+# Default Vouch policy bundle. Reproduces the behavior of the historical
+# hardcoded engine. Operators who want different policy semantics should
+# copy this file, modify it, and set policy.bundle.path (or .inline) in
+# the vouch config.
+#
+# Available CEL variables:
+#   request          map<string, string>   ecosystem, name, version, kind
+#   has_published_at bool                  true when the registry returned a publish time
+#   published_at     timestamp             only meaningful when has_published_at
+#   now              timestamp
+#   required         map<string, bool>     pre-fetch's verification requirements
+#   verification     map<string, dyn>      hash/provenance (string), trust_level (int),
+#                                          signer_identity/subject_digest/failure_reason (string)
+#   cache_outcome    string
+#   best_trust_level int                   highest level previously observed for this package
+#   ecosystem_supports_provenance bool     true when Vouch has a verifier for request.ecosystem
+#   config           map<string, dyn>      cooldown_days (int), allow_unknown_publish_time (bool), require_provenance (bool)
+
+pre_fetch:
+  - id: metadata_no_cooldown
+    when: 'request.kind != "blob"'
+    decision: allow
+    reason: '"cooldown not required for request kind"'
+
+  - id: unknown_publish_allowed
+    when: '!has_published_at && config.allow_unknown_publish_time'
+    decision: allow
+    reason: '"publish time unknown but allowed by policy"'
+    required:
+      hash: 'true'
+      provenance: 'config.require_provenance && ecosystem_supports_provenance'
+
+  - id: unknown_publish_denied
+    when: '!has_published_at'
+    decision: deny
+    reason: '"publish time unknown"'
+
+  - id: cooldown_active
+    when: 'now < published_at + duration(string(config.cooldown_days * 24) + "h")'
+    decision: deny
+    reason: '"package age is below cooldown"'
+    ttl: 'published_at + duration(string(config.cooldown_days * 24) + "h") - now'
+
+  - id: cooldown_satisfied
+    when: 'true'
+    decision: allow
+    reason: '"package age satisfies cooldown"'
+    required:
+      hash: 'true'
+      provenance: 'config.require_provenance && ecosystem_supports_provenance'
+
+post_fetch:
+  - id: hash_failed
+    when: 'required.hash && verification.hash != "ok"'
+    decision: deny
+    reason: 'verification.failure_reason != "" ? verification.failure_reason : "hash verification failed"'
+
+  - id: provenance_failed
+    when: 'required.provenance && verification.provenance != "ok"'
+    decision: deny
+    reason: 'verification.failure_reason != "" ? verification.failure_reason : "provenance verification failed"'
+
+  - id: trust_downgrade
+    when: 'request.kind == "blob" && best_trust_level > 0 && int(verification.trust_level) < best_trust_level'
+    decision: deny
+    reason: '"trust_downgrade"'
+
+  - id: nothing_required
+    when: '!required.hash && !required.provenance'
+    decision: allow
+    reason: '"verification not required by policy"'
+
+  - id: verification_satisfied
+    when: 'true'
+    decision: allow
+    reason: '"verification satisfies policy"'

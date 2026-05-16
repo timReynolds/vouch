@@ -1,0 +1,19 @@
+apiVersion: v2
+name: vouch
+description: A verifying registry proxy for npm and PyPI that enforces cooldown windows, hash checks, and Sigstore provenance.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/timreynolds/vouch
+sources:
+  - https://github.com/timreynolds/vouch
+keywords:
+  - npm
+  - pypi
+  - registry
+  - proxy
+  - supply-chain
+  - sigstore
+maintainers:
+  - name: Vouch maintainers
+    url: https://github.com/timreynolds/vouch

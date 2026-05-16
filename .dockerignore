@@ -1,0 +1,10 @@
+.claude
+.cache
+build
+dist
+tmp
+bin
+coverage.out
+*.log
+*.test
+.DS_Store
