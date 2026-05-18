@@ -227,6 +227,11 @@ func Default() Config {
 				Upstream:   "https://pypi.org/",
 				PathPrefix: "/pypi/",
 			},
+			"go": {
+				Enabled:    false,
+				Upstream:   "https://proxy.golang.org/",
+				PathPrefix: "/go/",
+			},
 		},
 		Policy: PolicyConfig{
 			CooldownDays:            7,

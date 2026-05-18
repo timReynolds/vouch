@@ -373,7 +373,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_ = p.adapter.SerializeError(w, packageRequest, http.StatusBadGateway, policyDenyReason(finalDecision))
 			return
 		}
-		if packageRequest.Kind == core.RequestKindBlob && verificationSatisfiesRequired(verification, preFetchDecision.Required) {
+		if packageRequest.Kind == core.RequestKindBlob && artifact.NativeDigest != "" && verificationSatisfiesRequired(verification, preFetchDecision.Required) {
 			p.putBlob(r.Context(), artifact)
 			p.recordTrustState(r.Context(), *packageRequest, verification)
 		}
