@@ -166,6 +166,10 @@ ecosystems:
     enabled: false
     upstream: "https://index.crates.io/"
     pathPrefix: "/crates/"
+  go:
+    enabled: false
+    upstream: "https://proxy.golang.org/"
+    pathPrefix: "/go/"
 
 # -- OpenTelemetry tracing. Disabled by default. When enabled and the
 # OTLP/gRPC endpoint is unreachable, vouch still starts cleanly and spans

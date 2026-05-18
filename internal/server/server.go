@@ -16,6 +16,7 @@ import (
 	"github.com/timreynolds/vouch/internal/config"
 	"github.com/timreynolds/vouch/internal/ecosystem"
 	"github.com/timreynolds/vouch/internal/ecosystem/crates"
+	"github.com/timreynolds/vouch/internal/ecosystem/gomod"
 	"github.com/timreynolds/vouch/internal/ecosystem/maven"
 	"github.com/timreynolds/vouch/internal/ecosystem/npm"
 	"github.com/timreynolds/vouch/internal/ecosystem/pypi"
@@ -207,6 +208,8 @@ func newAdapter(name, prefix string) (ecosystem.Adapter, error) {
 		return rubygems.NewAdapter(prefix), nil
 	case "crates":
 		return crates.NewAdapter(prefix), nil
+	case "go":
+		return gomod.NewAdapter(prefix), nil
 	default:
 		return nil, fmt.Errorf("unsupported ecosystem %q", name)
 	}

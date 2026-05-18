@@ -126,6 +126,14 @@ replace-with = "vouch"
 
 Vouch rewrites the sparse-index `config.json` `dl` field so cargo downloads `.crate` files through the proxy.
 
+**Go modules**:
+
+```sh
+GOPROXY=http://127.0.0.1:18080/go/ go mod download golang.org/x/mod@v0.35.0
+```
+
+The Go adapter mirrors the [`GOPROXY` protocol](https://go.dev/ref/mod#goproxy-protocol) used by `https://proxy.golang.org`: `/@v/list`, `.info`, `.mod`, `.zip`, and `/@latest` paths are passed through using Go's case-encoded module and version path elements. Vouch uses the `.info` timestamp as the publish time for cooldown checks on `.zip` downloads.
+
 ### Try the cooldown
 
 Pick a package version published in the last week and watch the proxy reject it:

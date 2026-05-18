@@ -24,6 +24,10 @@ ecosystems:
     enabled: true
     upstream: "https://index.crates.io/"
     path_prefix: "/crates/"
+  go:
+    enabled: true
+    upstream: "https://proxy.golang.org/"
+    path_prefix: "/go/"
 
 policy:
   cooldown_days: 7

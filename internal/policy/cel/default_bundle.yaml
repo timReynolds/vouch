@@ -27,7 +27,7 @@ pre_fetch:
     decision: allow
     reason: '"publish time unknown but allowed by policy"'
     required:
-      hash: 'true'
+      hash: 'request.ecosystem != "go"'
       provenance: 'config.require_provenance && ecosystem_supports_provenance'
 
   - id: unknown_publish_denied
@@ -46,7 +46,7 @@ pre_fetch:
     decision: allow
     reason: '"package age satisfies cooldown"'
     required:
-      hash: 'true'
+      hash: 'request.ecosystem != "go"'
       provenance: 'config.require_provenance && ecosystem_supports_provenance'
 
 post_fetch:

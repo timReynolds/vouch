@@ -31,6 +31,48 @@ func TestNewExposesMetricsEndpoint(t *testing.T) {
 	}
 }
 
+func TestGoModuleProxyZipUsesInfoTimestampForCooldown(t *testing.T) {
+	zipBody := []byte("not a real zip; proxy policy does not inspect Go zip hashes")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/golang.org/x/mod/@v/v0.35.0.info":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"Version":"v0.35.0","Time":"2026-04-01T00:00:00Z"}`))
+		case "/golang.org/x/mod/@v/v0.35.0.zip":
+			w.Header().Set("Content-Type", "application/zip")
+			_, _ = w.Write(zipBody)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+
+	cfg := config.Default()
+	cfg.Cache.ObjectStore.Driver = "noop"
+	cfg.Policy.CooldownDays = 7
+	cfg.Ecosystems = map[string]config.EcosystemConfig{
+		"go": {
+			Enabled:    true,
+			Upstream:   upstream.URL,
+			PathPrefix: "/go/",
+		},
+	}
+	handler, err := New(cfg, audit.NewNoopRecorder(), truststate.NewNoopStore(), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/go/golang.org/x/mod/@v/v0.35.0.zip", nil)
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, req)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", resp.Code, resp.Body.String())
+	}
+	if got := resp.Body.Bytes(); string(got) != string(zipBody) {
+		t.Fatalf("zip body = %q, want %q", got, zipBody)
+	}
+}
+
 // TestCatchAll404 pins the unified 404 body for paths that don't
 // match a known status endpoint or ecosystem prefix. Before the
 // catch-all handler, Go's mux served its default "404 page not found"

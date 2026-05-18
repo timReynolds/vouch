@@ -69,6 +69,29 @@ func TestEngineAllowsMatureBlobWithHashVerification(t *testing.T) {
 	}
 }
 
+func TestEngineAllowsMatureGoBlobWithoutRegistryHash(t *testing.T) {
+	now := time.Date(2026, 5, 14, 12, 0, 0, 0, time.UTC)
+	publishedAt := now.Add(-8 * 24 * time.Hour)
+	engine := newTestEngine(t, EngineConfig{CooldownDays: 7})
+
+	decision := engine.Evaluate(context.Background(), EvaluationInput{
+		Phase:       PolicyPhasePreFetch,
+		Request:     core.PackageRequest{Ecosystem: "go", Kind: core.RequestKindBlob},
+		PublishedAt: &publishedAt,
+		Now:         now,
+	})
+
+	if decision.Decision != core.PolicyAllow {
+		t.Fatalf("expected mature Go blob request to be allowed, got %s", decision.Decision)
+	}
+	if decision.Required.RequireHash {
+		t.Fatal("expected Go module proxy blob request not to require registry hash verification")
+	}
+	if decision.Reason != ReasonCooldownSatisfied {
+		t.Fatalf("expected reason %q, got %q", ReasonCooldownSatisfied, decision.Reason)
+	}
+}
+
 func TestEngineRequiresProvenanceForNPMBlobWhenCapabilityEnabled(t *testing.T) {
 	now := time.Date(2026, 5, 14, 12, 0, 0, 0, time.UTC)
 	publishedAt := now.Add(-8 * 24 * time.Hour)
